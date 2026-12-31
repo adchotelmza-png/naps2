@@ -1,4 +1,4 @@
-using NAPS2.EtoForms.Notifications;
+﻿using NAPS2.EtoForms.Notifications;
 using NAPS2.ImportExport;
 
 namespace NAPS2.EtoForms.Desktop;
@@ -47,9 +47,48 @@ public class ImageListActions
 
     public void MoveTo(int index) => _imageList.Mutate(new ImageListMutation.MoveTo(index), Selection);
 
-    public void DeleteAll() => _imageList.Mutate(new ImageListMutation.DeleteAll(), Selection);
+    public void DeleteAll() => DeleteWithUndo(new ImageListMutation.DeleteAll());
 
-    public void DeleteSelected() => _imageList.Mutate(new ImageListMutation.DeleteSelected(), Selection);
+    public void DeleteSelected() => DeleteWithUndo(new ImageListMutation.DeleteSelected());
+
+    // Borra sin destruir las imágenes, para poder recuperarlas con Deshacer (Ctrl+Z)
+    private void DeleteWithUndo(ListMutation<UiImage> mutation)
+    {
+        var before = _imageList.Images;
+        _imageList.Mutate(mutation, Selection, updateUndoStack: false, disposeDeleted: false);
+        var after = _imageList.Images;
+        if (after.Count < before.Count)
+        {
+            _imageList.PushUndoElement(new DeletionUndoElement(_imageList, before.ToList(), after.ToList()));
+        }
+    }
+
+    private class DeletionUndoElement(UiImageList imageList, List<UiImage> before, List<UiImage> after)
+        : IUndoElement
+    {
+        private readonly List<UiImage> _deleted = before.Except(after).ToList();
+
+        public void ApplyUndo() => imageList.Mutate(new Restore(before, _deleted),
+            ListSelection.Empty<UiImage>(), updateUndoStack: false);
+
+        public void ApplyRedo() => imageList.Mutate(new ListMutation<UiImage>.DeleteSelected(),
+            ListSelection.From(_deleted), updateUndoStack: false, disposeDeleted: false);
+    }
+
+    // Vuelve a poner cada imagen borrada en su posición original
+    private class Restore(List<UiImage> before, List<UiImage> deleted) : ListMutation<UiImage>
+    {
+        public override void Apply(List<UiImage> list, ref ListSelection<UiImage> selection)
+        {
+            foreach (var image in deleted)
+            {
+                if (!list.Contains(image))
+                {
+                    list.Insert(Math.Min(before.IndexOf(image), list.Count), image);
+                }
+            }
+        }
+    }
 
     public void Interleave() => _imageList.Mutate(new ImageListMutation.Interleave(), Selection);
 
