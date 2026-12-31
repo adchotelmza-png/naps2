@@ -27,6 +27,7 @@ public class EtoDialogHelper : DialogHelper
         var sd = CreateSaveFileDialog();
         sd.Title = UiStrings.Save;
         sd.FileName = GetDefaultFileName(defaultPath, lastExt!);
+        sd.FileName = AskRvaName() ?? sd.FileName;
         _fileFilters.Set(sd, FileFilterGroup.Pdf | FileFilterGroup.Image, lastExt);
         SetDir(sd, defaultPath);
         EtoPlatform.Current.ConfigureFileDialog(sd);
@@ -45,6 +46,7 @@ public class EtoDialogHelper : DialogHelper
         var sd = CreateSaveFileDialog();
         sd.Title = UiStrings.SavePdf;
         sd.FileName = GetDefaultFileName(defaultPath, "pdf");
+        sd.FileName = AskRvaName() ?? sd.FileName;
         _fileFilters.Set(sd, FileFilterGroup.Pdf);
         SetDir(sd, defaultPath);
         EtoPlatform.Current.ConfigureFileDialog(sd);
@@ -81,6 +83,44 @@ public class EtoDialogHelper : DialogHelper
         }
         savePath = null;
         return false;
+    }
+
+    // Pide RVA y HAB y arma el nombre; si se cancela, queda el nombre habitual
+    private static string? AskRvaName()
+    {
+        var rva = new TextBox { Width = 160 };
+        var hab = new TextBox { Width = 160 };
+        var ok = new Button { Text = "Aceptar" };
+        var cancel = new Button { Text = "Omitir" };
+        var dialog = new Dialog<bool>
+        {
+            Title = "Datos de la reserva",
+            DefaultButton = ok,
+            AbortButton = cancel,
+            Content = new TableLayout
+            {
+                Padding = 12,
+                Spacing = new Eto.Drawing.Size(8, 8),
+                Rows =
+                {
+                    new TableRow(new Label { Text = "RVA" }, rva),
+                    new TableRow(new Label { Text = "HAB" }, hab),
+                    new TableRow(cancel, ok)
+                }
+            }
+        };
+        ok.Click += (_, _) => dialog.Close(true);
+        cancel.Click += (_, _) => dialog.Close(false);
+        dialog.Shown += (_, _) => rva.Focus();
+        if (!dialog.ShowModal())
+        {
+            return null;
+        }
+        var r = rva.Text?.Trim() ?? "";
+        var h = hab.Text?.Trim() ?? "";
+        return r.Length > 0 && h.Length > 0 && r.All(char.IsDigit) && h.All(char.IsDigit)
+            ? $"RVA {r} HAB {h}.pdf"
+            : null;
     }
 
     private string? GetDefaultFileName(string? defaultPath, string ext)
