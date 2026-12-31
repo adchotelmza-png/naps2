@@ -2,6 +2,8 @@
 
 public abstract class DialogHelper
 {
+    public string? SuggestedName { get; set; }
+
     public abstract bool PromptToSavePdfOrImage(string? defaultPath, out string? savePath);
 
     public abstract bool PromptToSavePdf(string? defaultPath, out string? savePath);

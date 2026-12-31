@@ -27,9 +27,9 @@ public class EtoDialogHelper : DialogHelper
         var sd = CreateSaveFileDialog();
         sd.Title = UiStrings.Save;
         sd.FileName = GetDefaultFileName(defaultPath, lastExt!);
-        sd.FileName = AskRvaName() ?? sd.FileName;
         _fileFilters.Set(sd, FileFilterGroup.Pdf | FileFilterGroup.Image, lastExt);
         SetDir(sd, defaultPath);
+        ApplyReservation(sd, SuggestedName);
         EtoPlatform.Current.ConfigureFileDialog(sd);
         if (sd.ShowDialog(null) == DialogResult.Ok)
         {
@@ -46,9 +46,9 @@ public class EtoDialogHelper : DialogHelper
         var sd = CreateSaveFileDialog();
         sd.Title = UiStrings.SavePdf;
         sd.FileName = GetDefaultFileName(defaultPath, "pdf");
-        sd.FileName = AskRvaName() ?? sd.FileName;
         _fileFilters.Set(sd, FileFilterGroup.Pdf);
         SetDir(sd, defaultPath);
+        ApplyReservation(sd, SuggestedName);
         EtoPlatform.Current.ConfigureFileDialog(sd);
         if (sd.ShowDialog(null) == DialogResult.Ok)
         {
@@ -85,11 +85,53 @@ public class EtoDialogHelper : DialogHelper
         return false;
     }
 
+    // Carpeta raíz del registro digital
+    private const string RootFolder = @"Z:\Agua del Corral\REGISTRO DIGITAL";
+
+    private static readonly string[] MonthFolders =
+    [
+        "1 ENERO", "2 FEBRERO", "3 MARZO", "4 ABRIL", "5 MAYO", "6 JUNIO",
+        "7 JULIO", "8 AGOSTO", "9 SEPTIEMBRE", "10 OCTUBRE", "11 NOVIEMBRE", "12 DICIEMBRE"
+    ];
+
+    private static void ApplyReservation(SaveFileDialog dialog, string? label)
+    {
+        if (AskReservation(label) is not { } reservation)
+        {
+            return;
+        }
+        dialog.FileName = reservation.Name;
+        try
+        {
+            if (!Directory.Exists(RootFolder))
+            {
+                throw new DirectoryNotFoundException($"No se encuentra {RootFolder}");
+            }
+            var folder = Path.Combine(RootFolder, MonthFolders[reservation.Date.Month - 1],
+                reservation.Date.ToString("dd'-'MM"));
+            Directory.CreateDirectory(folder);
+            dialog.Directory = UriHelper.FilePathToFileUri(folder);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"No se pudo abrir la carpeta del día. Elígela a mano.\n{ex.Message}");
+        }
+    }
+
     // Pide RVA y HAB y arma el nombre; si se cancela, queda el nombre habitual
-    private static string? AskRvaName()
+    private static (string Name, DateTime Date)? AskReservation(string? label)
     {
         var rva = new TextBox { Width = 160 };
         var hab = new TextBox { Width = 160 };
+        // Antes de las 6 de la mañana todavía cuenta como el día anterior
+        var date = new DateTimePicker { Mode = DateTimePickerMode.Date, Value = DateTime.Now.AddHours(-6).Date };
+        var match = System.Text.RegularExpressions.Regex.Match(label ?? "", @"RVA\s*(\d+)\s*HAB\s*(\d+)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (match.Success)
+        {
+            rva.Text = match.Groups[1].Value;
+            hab.Text = match.Groups[2].Value;
+        }
         var ok = new Button { Text = "Aceptar" };
         var cancel = new Button { Text = "Omitir" };
         var dialog = new Dialog<bool>
@@ -105,6 +147,7 @@ public class EtoDialogHelper : DialogHelper
                 {
                     new TableRow(new Label { Text = "RVA" }, rva),
                     new TableRow(new Label { Text = "HAB" }, hab),
+                    new TableRow(new Label { Text = "Fecha" }, date),
                     new TableRow(cancel, ok)
                 }
             }
@@ -118,8 +161,13 @@ public class EtoDialogHelper : DialogHelper
         }
         var r = rva.Text?.Trim() ?? "";
         var h = hab.Text?.Trim() ?? "";
+        if (r.Length == 0 && h.Length == 0 && !string.IsNullOrWhiteSpace(label))
+        {
+            var safe = string.Concat(label.Split(Path.GetInvalidFileNameChars()));
+            return ($"{safe}.pdf", date.Value ?? DateTime.Today);
+        }
         return r.Length > 0 && h.Length > 0 && r.All(char.IsDigit) && h.All(char.IsDigit)
-            ? $"RVA {r} HAB {h}.pdf"
+            ? ($"RVA {r} HAB {h}.pdf", date.Value ?? DateTime.Today)
             : null;
     }
 

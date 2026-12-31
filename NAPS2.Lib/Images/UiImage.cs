@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 
 namespace NAPS2.Images;
 
@@ -60,6 +60,15 @@ public class UiImage : IDisposable
                 _saved = true;
             }
         }
+    }
+
+    /// <summary>Nombre puesto por el usuario a la vista previa.</summary>
+    public string? Label { get; private set; }
+
+    public void SetLabel(string? label)
+    {
+        Label = label;
+        ThumbnailChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()

@@ -1,9 +1,10 @@
-using System.Drawing;
+﻿using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Eto.WinForms;
 using Eto.WinForms.Forms.Menu;
 using NAPS2.EtoForms.Widgets;
+using NAPS2.Images;
 using NAPS2.WinForms;
 using ContextMenu = Eto.Forms.ContextMenu;
 
@@ -77,6 +78,7 @@ public class WinFormsListView<T> : IListView<T> where T : notnull
         {
             _view.OwnerDraw = true;
             _view.DrawItem += CustomRenderItem;
+            _view.DrawItem += DrawImageName;
         }
 
         EtoPlatform.Current.AttachDpiDependency(_viewEtoControl, scale =>
@@ -117,6 +119,16 @@ public class WinFormsListView<T> : IListView<T> where T : notnull
     }
 
     private bool UseCustomRendering => !_behavior.ShowLabels && !_behavior.Checkboxes;
+
+    // Franja con el nombre sobre la vista previa
+    private void DrawImageName(object? sender, DrawListViewItemEventArgs e)
+    {
+        if (!UseCustomRendering || e.Item.Tag is not UiImage { Label: { } label }) return;
+        var rect = new Rectangle(e.Bounds.Left + 4, e.Bounds.Top + 4, e.Bounds.Width - 8, _view.Font.Height + 4);
+        TextRenderer.DrawText(e.Graphics, label, _view.Font, rect, System.Drawing.Color.Black,
+            System.Drawing.Color.Gold, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                                     TextFormatFlags.EndEllipsis);
+    }
 
     private void CustomRenderItem(object? sender, DrawListViewItemEventArgs e)
     {

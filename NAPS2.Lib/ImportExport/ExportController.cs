@@ -48,6 +48,7 @@ public class ExportController : IExportController
         }
         else
         {
+            _dialogHelper.SuggestedName = CommonLabel(uiImages);
             if (!_dialogHelper.PromptToSavePdf(GetDefaultPath(defaultFileName, uiImages, true), out savePath!))
             {
                 return false;
@@ -60,6 +61,13 @@ public class ExportController : IExportController
             return true;
         }
         return false;
+    }
+
+    // Solo si todas las hojas tienen el mismo nombre
+    private static string? CommonLabel(ICollection<UiImage> images)
+    {
+        var labels = images.Select(x => x.Label).Distinct().ToList();
+        return labels.Count == 1 ? labels[0] : null;
     }
 
     public async Task<bool> SaveImages(ICollection<UiImage> uiImages, ISaveNotify notify)
@@ -114,6 +122,7 @@ public class ExportController : IExportController
             var defaultFileName = string.IsNullOrWhiteSpace(pdfDefaultFileName)
                 ? imageDefaultFileName
                 : pdfDefaultFileName;
+            _dialogHelper.SuggestedName = CommonLabel(uiImages);
             if (!_dialogHelper.PromptToSavePdfOrImage(GetDefaultPath(defaultFileName, uiImages, null), out savePath!))
             {
                 return false;

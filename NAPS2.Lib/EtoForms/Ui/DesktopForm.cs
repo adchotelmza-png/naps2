@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Threading;
 using Eto.Drawing;
@@ -185,6 +185,7 @@ public abstract class DesktopForm : EtoFormBase
             // TODO: Is this memory leaking (because of event handlers) when commands are converted to menuitems?
             _contextMenu.Items.AddRange(
             [
+                new ButtonMenuItem((_, _) => NameImages()) { Text = "Poner nombre..." },
                 C.ButtonMenuItem(this, Commands.View),
                 ..Config.Get(c => c.EnablePreviewPane)
                     ? new[] { C.ButtonMenuItem(this, Commands.ViewInNewWindow) }
@@ -210,6 +211,36 @@ public abstract class DesktopForm : EtoFormBase
                 C.ButtonMenuItem(this, Commands.Undo),
                 C.ButtonMenuItem(this, Commands.Redo)
             ]);
+        }
+    }
+
+    private void NameImages()
+    {
+        var images = ImageList.Selection.ToList();
+        if (images.Count == 0) return;
+        var name = new TextBox { Width = 260, Text = images[0].Label ?? "" };
+        var ok = new Button { Text = "Aceptar" };
+        var cancel = new Button { Text = "Cancelar" };
+        var dialog = new Dialog<bool>
+        {
+            Title = "Nombre (ej.: RVA 33401 HAB 301)",
+            DefaultButton = ok,
+            AbortButton = cancel,
+            Content = new TableLayout
+            {
+                Padding = 12,
+                Spacing = new Eto.Drawing.Size(8, 8),
+                Rows = { new TableRow(name), new TableRow(ok), new TableRow(cancel) }
+            }
+        };
+        ok.Click += (_, _) => dialog.Close(true);
+        cancel.Click += (_, _) => dialog.Close(false);
+        dialog.Shown += (_, _) => name.Focus();
+        if (!dialog.ShowModal(this)) return;
+        var text = name.Text?.Trim();
+        foreach (var image in images)
+        {
+            image.SetLabel(string.IsNullOrEmpty(text) ? null : text);
         }
     }
 
