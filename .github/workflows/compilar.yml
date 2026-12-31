@@ -1,0 +1,17 @@
+name: Compilar NAPS2 para Windows
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          10.0.x
+          11.0.x
+    - run: dotnet publish NAPS2.App.WinForms -c Release -r win-x64 -o salida
+    - uses: actions/upload-artifact@v4
+      with:
+        name: NAPS2-RVA
+        path: salida
